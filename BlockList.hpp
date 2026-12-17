@@ -171,6 +171,18 @@ public:
         return res;
     }
 
+    std::vector<T> All() {
+        std::vector<T> res;
+        for (int i = 0; i < nodes.size(); i++) {
+            Block b;
+            body_file.read(b, nodes[i].body);
+            for (int j = 0; j < nodes[i].count; j++) {
+                res.push_back(b.item[j]);
+            }
+        }
+        return res;
+    }
+
 private:
     std::string head_name;
     std::string body_name;
