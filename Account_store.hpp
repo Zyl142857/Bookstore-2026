@@ -5,11 +5,11 @@
 #include "BlockList.hpp"
 #include "records.hpp"
 
-class Accountstore {
+class AccountStore {
 private:
     BlockList<Account, AccountCmp> accounts;
 public:
-    Accountstore(const char* head, const char* body) : accounts(head, body) {}
+    AccountStore(const char* head, const char* body) : accounts(head, body) {}
 
     void Open(){
         accounts.Open();
