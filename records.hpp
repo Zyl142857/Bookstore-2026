@@ -19,7 +19,7 @@ struct AccountCmp {
     }
 };
 
-Account MakeAccount(const char* id, const char* pwd, const char* name, int privilege){
+inline Account MakeAccount(const char* id, const char* pwd, const char* name, int privilege){
     Account a{};
     std::strcpy(a.id, id);
     std::strcpy(a.pwd, pwd);
