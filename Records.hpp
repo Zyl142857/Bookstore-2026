@@ -36,7 +36,7 @@ struct Book {
     char author[61];
     char keyword[61];
     long long price;
-    int stock;
+    long long stock;
 };
 
 struct BookCmp {
