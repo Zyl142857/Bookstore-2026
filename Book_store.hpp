@@ -61,6 +61,7 @@ public:
         if (r.empty()) return false;
 
         Book b = r[0];
+        if(b.stock < qty) return false;
         b.stock -= qty;
         books.Delete(BookKey(isbn));
         books.Insert(b);
