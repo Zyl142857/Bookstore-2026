@@ -337,7 +337,12 @@ private:
 
         if (!books.UpdateBook(oldBook, newBook)) { Invalid(); return; }
         if (std::strcmp(oldBook.isbn, newBook.isbn) != 0) {
-            std::strcpy(stack.back().selected_isbn, newBook.isbn);
+            for (size_t i = 0; i < stack.size(); i++) {
+                if (std::strcmp(stack[i].selected_isbn, oldBook.isbn) == 0) {
+                    std::memset(stack[i].selected_isbn, 0, sizeof(stack[i].selected_isbn));
+                    std::strcpy(stack[i].selected_isbn, newBook.isbn);
+                }
+            }
         }
     }
 
