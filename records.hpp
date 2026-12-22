@@ -95,7 +95,7 @@ struct Trade {
     char type;
 };
 
-inline bool ParseMoney(const char* s, long long res) {
+inline bool ParseMoney(const char* s, long long& res) {
     if(std::strlen(s) > 13) return false;
     long long yuan = 0;
     long long cent = 0;
