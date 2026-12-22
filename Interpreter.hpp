@@ -173,6 +173,7 @@ private:
         if(CurrentPrivilege() < 3) {Invalid(); return;}
         if(s.size() != 5) {Invalid(); return;}
         if(!ValidID(s[1]) or !ValidID(s[2]) or !ValidPrintable(s[4], 30, true)) {Invalid(); return;}
+        if(s[3] != "1" and s[3] != "3") {Invalid(); return;}
         int privilege = s[3][0] - '0';
         if (!accounts.AddUser(s[1].c_str(), s[2].c_str(), privilege, s[4].c_str(),CurrentPrivilege())) {
             Invalid();
@@ -302,21 +303,25 @@ private:
                 seen_isbn = true;
                 if (!ValidPrintable(value, 20, true)) { Invalid(); return; }
                 if (!books.GetByIsbn(value.c_str()).empty()) { Invalid(); return; }
+                std::memset(newBook.isbn, 0, sizeof(newBook.isbn));
                 std::strcpy(newBook.isbn, value.c_str());
             } else if (key == "name") {
                 if (seen_name) { Invalid(); return; }
                 seen_name = true;
                 if (!ValidPrintable(value, 60, false)) { Invalid(); return; }
+                std::memset(newBook.name, 0, sizeof(newBook.name));
                 std::strcpy(newBook.name, value.c_str());
             } else if (key == "author") {
                 if (seen_author) { Invalid(); return; }
                 seen_author = true;
                 if (!ValidPrintable(value, 60, false)) { Invalid(); return; }
+                std::memset(newBook.author, 0, sizeof(newBook.author));
                 std::strcpy(newBook.author, value.c_str());
             } else if (key == "keyword") {
                 if (seen_keyword) { Invalid(); return; }
                 seen_keyword = true;
                 if (!ValidKeyword(value, false)) { Invalid(); return; }
+                std::memset(newBook.keyword, 0, sizeof(newBook.keyword));
                 std::strcpy(newBook.keyword, value.c_str());
             } else if (key == "price") {
                 if (seen_price) { Invalid(); return; }
