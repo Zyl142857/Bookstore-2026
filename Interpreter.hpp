@@ -9,6 +9,7 @@
 #include "Book_store.hpp"
 #include "Trade_log.hpp"
 #include "Records.hpp"
+#include "Op_log.hpp"
 
 using std::string;
 using std::vector;
@@ -24,6 +25,7 @@ private:
     AccountStore accounts;
     BookStore books;
     TradeLog trades;
+    OpLog ops;
     std::vector<Session> stack;
 
     static vector<string> Tokenize(const string& line){
@@ -114,6 +116,14 @@ private:
         return stack.back().privilege;
     }
 
+    const char* CurrentAccount() {
+        return stack.empty() ? "guest" : stack.back().account_id;
+    }
+
+    void LogOp(const string& account, int privilege, const string& command, const string& detail) {
+        ops.Append(account.c_str(), privilege, command.c_str(), detail.c_str());
+    }
+
     void PushSession(const char* id, int privilege) {
         Session s{};
         std::strcpy(s.account_id, id);
@@ -130,6 +140,7 @@ private:
         if(s.size() != 4) {Invalid(); return;}
         if(!ValidID(s[1]) or !ValidID(s[2]) or !ValidPrintable(s[3], 30, true)) {Invalid(); return;}
         if(!accounts.Register(s[1].c_str(), s[2].c_str(), s[3].c_str())) {Invalid(); return;}
+        LogOp(CurrentAccount(), CurrentPrivilege(), "register", s[1] + " name: " + s[3]);
     }
 
     void CmdSu(const vector<string>& s) {
@@ -143,13 +154,19 @@ private:
         } else {
             if(CurrentPrivilege() <= a[0].privilege) {Invalid(); return;}
         }
+        string op(CurrentAccount());
+        int p = CurrentPrivilege();
         PushSession(s[1].c_str(), a[0].privilege);
+        LogOp(op.c_str(), p, "su", s[1]);
     }
 
     void CmdLogout(const vector<string>& s) {
         if(s.size() != 1) {Invalid(); return;}
         if(stack.empty()) {Invalid(); return;}
+        string op(stack.back().account_id);
+        int p = stack.back().privilege;
         stack.pop_back();
+        LogOp(op.c_str(), p, "logout", "");
     }
 
     void CmdPasswd(const vector<string>& s) {
@@ -167,6 +184,7 @@ private:
             newpwd = s[2].c_str();
         }
         if(!accounts.ChangePassword(s[1].c_str(), oldpwd, newpwd, CurrentPrivilege())) {Invalid(); return;}
+        LogOp(CurrentAccount(), CurrentPrivilege(), "passwd", s[1]);
     }
 
     void CmdUseradd(const vector<string>& s) {
@@ -177,7 +195,9 @@ private:
         int privilege = s[3][0] - '0';
         if (!accounts.AddUser(s[1].c_str(), s[2].c_str(), privilege, s[4].c_str(),CurrentPrivilege())) {
             Invalid();
+            return;
         }
+        LogOp(CurrentAccount(), CurrentPrivilege(), "useradd",  s[1] + " 权限: " + s[3] + " name: " + s[4]);
     }
 
     void CmdDelete(const vector<string>& s){
@@ -190,7 +210,8 @@ private:
                 return;
             }
         }
-        if(!accounts.RemoveUser(s[1].c_str())) {Invalid();}
+        if(!accounts.RemoveUser(s[1].c_str())) {Invalid(); return;}
+        LogOp(CurrentAccount(), CurrentPrivilege(), "delete", s[1]);
     }
 
     void CmdShowFinance(const vector<string>& s){
@@ -264,6 +285,7 @@ private:
         if(!books.Buy(s[1].c_str(), qty, amount)) {Invalid(); return;}
         trades.AppendSale(s[1].c_str(), qty, amount);
         std::cout << MoneyStr(amount) << '\n';
+        LogOp(CurrentAccount(), CurrentPrivilege(), "buy",  s[1] + " x" + s[2]);
     }
 
     void CmdSelect(const vector<string>& s) {
@@ -272,6 +294,7 @@ private:
         if(!ValidPrintable(s[1], 20, true)) {Invalid(); return;}
         books.EnsureBook(s[1].c_str());
         std::strcpy(stack.back().selected_isbn, s[1].c_str());
+        LogOp(CurrentAccount(), CurrentPrivilege(), "select", s[1]);
     }
 
     void CmdModify(const vector<string> s){
@@ -344,6 +367,13 @@ private:
                 }
             }
         }
+
+        string detail;
+        for (size_t i = 1; i < s.size(); i++) {
+            if (i > 1) detail += ' ';
+            detail += s[i];
+        }
+        LogOp(CurrentAccount(), CurrentPrivilege(), "modify", detail);
     }
 
     void CmdImport(const vector<string>& s) {
@@ -357,11 +387,25 @@ private:
         const char* isbn = stack.back().selected_isbn;
         if(!books.Import(isbn, qty, total)) {Invalid(); return;}
         trades.AppendPurchase(isbn, qty, total);
+        LogOp(CurrentAccount(), CurrentPrivilege(), "import",  "数量=" + s[1] + " 总额=" + s[2]);
     }
 
     void CmdLog(const vector<string>& t) {
         if (CurrentPrivilege() < 7) {Invalid(); return;}
         if (t.size() != 1) {Invalid(); return;}
+        std::cout << "操作日志: \n";
+        vector<OpRecord> all = ops.All();
+        for (size_t i = 0; i < all.size(); i++) {
+            std::cout << all[i].account << " | " << all[i].command << " | " << all[i].detail << '\n';
+        }
+
+        std::cout << "交易记录: \n";
+        vector<Trade> ts = trades.All();
+        for (size_t i = 0; i < ts.size(); i++) {
+            std::cout << (ts[i].type == 'S' ? "销售" : "进货")
+                      << " | " << ts[i].isbn << " | " << ts[i].quantity
+                      << " | " << MoneyStr(ts[i].amount) << '\n';
+        }
     }
 
     void CmdReport(const vector<string>& t) {
@@ -369,8 +413,20 @@ private:
         if (t.size() != 2) {Invalid(); return;}
 
         if (t[1] == "finance") {
+            long long in = trades.TotalIncome();
+            long long out = trades.TotalExpense();
+
+            std::cout << "总收入: " << MoneyStr(in) << '\n';
+            std::cout << "总支出: " << MoneyStr(out) << '\n';
+            std::cout << "利润: " << MoneyStr(in - out) << '\n';
+            std::cout << "交易笔数: " << trades.Count() << '\n';
         } else if(t[1] == "employee") {
-        } else {Invalid();}
+            vector<OpRecord> all = ops.All();
+            for (size_t i = 0; i < all.size(); i++) {
+                if (all[i].privilege < 3) continue;
+                std::cout << all[i].account << " | " << all[i].command << " | " << all[i].detail << '\n';
+            }
+        } else {Invalid(); return;}
     }
 
 public:
@@ -380,12 +436,13 @@ public:
                 "name_head", "name_body",
                 "author_head", "author_body",
                 "kw_head", "kw_body"),
-          trades("trade") {}
+          trades("trade"), ops("op") {}
 
     void Open() {
         accounts.Open();
         books.Open();
         trades.Open();
+        ops.Open();
         stack.clear();
     }
 
@@ -393,6 +450,7 @@ public:
         accounts.Close();
         books.Close();
         trades.Close();
+        ops.Close();
     }
 
     bool Handle(const string& line) {

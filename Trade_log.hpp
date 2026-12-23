@@ -73,6 +73,16 @@ public:
 
     long long TotalExpense() const { return total_expense; }
 
+    std::vector<Trade> All() {
+        std::vector<Trade> res;
+        for (int i = 0; i < count; i++) {
+            Trade t{};
+            file.read(t, 8 + i * static_cast<int>(sizeof(Trade)));
+            res.push_back(t);
+        }
+        return res;
+    }
+
     bool LastN(int n, long long& in, long long& out) {
         if (n < 0 || n > count) return false;
         if (n == 0) {
